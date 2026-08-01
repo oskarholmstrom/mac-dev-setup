@@ -44,14 +44,28 @@ check_cmd yq
 check_cmd starship
 check_cmd direnv
 check_cmd delta
+check_cmd mas
+check_cmd aws
+check_cmd terraform
+check_cmd psql          # from keg-only libpq — proves the PATH export is live
+check_cmd pdftotext     # poppler
+check_cmd dot           # graphviz
+check_cmd create-dmg
 
 echo ""
 echo "═══ Languages ═══"
 check_cmd node
 check_cmd npm
+check_cmd pnpm
 check_cmd go
+check_cmd golangci-lint
 check_cmd python3
+
+echo ""
+echo "═══ AI agent CLIs ═══"
 check_cmd claude       # Claude Code
+check_cmd pi           # Pi coding agent (npm global under mise's Node)
+check_cmd codex        # CLI-only cask — no .app to check for
 
 echo ""
 echo "═══ Apps ═══"
@@ -64,12 +78,21 @@ check_app "Google Chrome"
 check_app "Firefox"
 check_app "OrbStack"
 check_app "TablePlus"
+check_app "DataGrip"
 check_app "Bruno"
 check_app "1Password"
 check_cmd op            # 1Password CLI is a binary, not an .app bundle
 check_app "Rectangle"
 check_app "Tuna"        # app launcher (swap to Raycast if you change your mind)
 check_app "Slack"
+check_app "Linear"
+check_app "Notion"
+check_app "Screen Studio"
+
+echo ""
+echo "═══ Mac App Store apps ═══"
+check_app "Amphetamine"
+check_app "Xcode"
 
 echo ""
 echo "═══ Git config ═══"
@@ -81,6 +104,15 @@ GPGFMT="$(git config --global gpg.format || echo)"
 [ -n "$EMAIL" ] && printf "${GREEN}✓${NC} email:       %s\n" "$EMAIL" || printf "${RED}✗${NC} email not set\n"
 [ "$GPGFMT" = "ssh" ] && printf "${GREEN}✓${NC} gpg.format:  ssh\n" || printf "${YELLOW}?${NC} gpg.format not 'ssh' (signing won't work)\n"
 [ -n "$SIGNKEY" ] && printf "${GREEN}✓${NC} signingkey:  %s\n" "$SIGNKEY" || printf "${YELLOW}?${NC} no signingkey set\n"
+
+# allowed_signers — GitHub shows commits Verified without it, but local
+# `git log --show-signature` says "No principal matched" until it's set.
+SIGNERS="$(git config --global gpg.ssh.allowedsignersfile || echo)"
+if [ -n "$SIGNERS" ] && [ -f "${SIGNERS/#\~/$HOME}" ]; then
+  printf "${GREEN}✓${NC} allowedsigners: %s\n" "$SIGNERS"
+else
+  printf "${YELLOW}?${NC} gpg.ssh.allowedsignersfile unset or missing — local signature verification will fail\n"
+fi
 
 echo ""
 echo "═══ SSH (1Password agent) ═══"
@@ -124,12 +156,30 @@ echo "═══ Configs ═══"
 check_file() {
   if [ -e "$1" ]; then printf "${GREEN}✓${NC} %s\n" "$1"; else printf "${YELLOW}?${NC} %s ${YELLOW}not deployed${NC}\n" "$1"; fi
 }
-check_file "$HOME/.config/ghostty/config"
+# Ghostty on macOS reads Application Support LAST (it wins over XDG), which is
+# where phase 3 deploys it — NOT ~/.config/ghostty.
+check_file "$HOME/Library/Application Support/com.mitchellh.ghostty/config"
 check_file "$HOME/.config/starship.toml"
 check_file "$HOME/.config/mise/config.toml"
 check_file "$HOME/.config/zed/settings.json"
+check_file "$HOME/.config/zed/keymap.json"
 check_file "$HOME/.config/cli-tools.tsv"
+check_file "$HOME/.config/git/ignore"
 check_file "$HOME/.config/karabiner/assets/complex_modifications/cmd-q-hold.json"
+check_file "$HOME/.claude/backup-transcripts.sh"
+
+# A competing XDG Ghostty config would be silently ignored — flag it.
+if [ -f "$HOME/.config/ghostty/config" ]; then
+  printf "${YELLOW}!${NC} ~/.config/ghostty/config also exists — Application Support wins; delete one\n"
+fi
+
+echo ""
+echo "═══ Scheduled jobs ═══"
+if launchctl print "gui/$(id -u)/com.claude.transcripts-backup" &>/dev/null; then
+  printf "${GREEN}✓${NC} Claude transcript backup scheduled (daily 09:00)\n"
+else
+  printf "${YELLOW}?${NC} transcript backup launchd job not loaded — re-run setup.sh phase 9\n"
+fi
 
 echo ""
 echo "Done."

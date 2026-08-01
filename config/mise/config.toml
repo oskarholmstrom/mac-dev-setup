@@ -4,4 +4,5 @@
 
 [tools]
 node = "lts"
-go = "latest"
+go = "1.25"                # pinned — "latest" moves under you mid-project
+golangci-lint = "2.12"     # Go linter, pinned to match CI

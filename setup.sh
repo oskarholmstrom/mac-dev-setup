@@ -81,6 +81,13 @@ phase_2_apps() {
   # `brew update` first: a stale Homebrew can crash on the cask API.
   brew update
 
+  # The Brewfile's `mas` lines need an App Store login, which doesn't happen
+  # until phase 6. On a fresh machine they'll fail here — that's expected and
+  # non-fatal; phase 6 tells you to re-run `brew bundle` afterwards.
+  # (No pre-check: `mas account` was removed in mas 7, so there's no supported
+  #  way to ask whether you're signed in.)
+  info "Note: 'mas' entries need an App Store login — they'll fail until phase 6."
+
   # brew bundle attempts EVERY entry and exits non-zero if any failed. Wrapping
   # it in `if` keeps `set -e` from aborting the whole run over one flaky/renamed
   # cask — so shell/git/ssh/macOS phases still happen. Report what's left.
@@ -127,6 +134,9 @@ phase_3_shell() {
     cat >> ~/.zshrc <<'EOF'
 
 # >>> mac-setup managed >>>
+# libpq is keg-only, so psql/pg_dump aren't symlinked into /opt/homebrew/bin.
+export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+
 # Starship prompt (must be near the end of the file)
 eval "$(starship init zsh)"
 
@@ -199,6 +209,28 @@ tools() {
 
 # claude-backup — archive chat transcripts now (also runs daily via launchd)
 alias claude-backup="$HOME/.claude/backup-transcripts.sh"
+
+# pkm shortcuts — the notes/journal/task scripts in ~/pkm/bin.
+# That repo is NOT installed by this setup; clone it before these do anything.
+export PKM_HOME="$HOME/pkm"
+alias j="$PKM_HOME/bin/new-day"     # today's journal entries (emfas + personal)
+alias jw="$PKM_HOME/bin/new-week"   # this week's emfas weekly entry
+alias jm="$PKM_HOME/bin/new-month"  # this month's emfas monthly entry
+alias t="noglob $PKM_HOME/bin/capture"  # capture a todo to the inbox (noglob: parens/* pass through)
+alias tl="$PKM_HOME/bin/tasks"      # list open tasks
+alias onb="zed $PKM_HOME/emfas-journal/notes/onboarding-observations.md"
+alias qa="zed $PKM_HOME/emfas-journal/notes/questions-to-ask.md"
+
+# emfas worktree browser profiles — one Chrome profile per parallel worktree,
+# so logged-in sessions on the dev ports don't clobber each other.
+alias emfas-b='open -na "Google Chrome" --args --profile-directory="Profile 2" http://emfas.localhost:3001'
+alias emfas-c='open -na "Google Chrome" --args --profile-directory="Profile 3" http://emfas.localhost:3002'
+
+# Pi (@earendil-works/pi-coding-agent) is an npm global under mise's Node, so
+# `mise activate` above normally puts it on PATH. Fall back to mise's `lts`
+# symlink if not — deliberately not a pinned version, which goes stale on upgrade.
+command -v pi >/dev/null 2>&1 || \
+  export PATH="$HOME/.local/share/mise/installs/node/lts/bin:$PATH"
 
 # wt-prune — remove git worktrees whose branch is merged into the default branch.
 # Skips dirty worktrees and the main checkout. (Squash-merged branches can't be
@@ -370,6 +402,15 @@ Come back when done."
     # Now that a key exists, it's safe to turn signing on.
     git config --global commit.gpgsign true
     git config --global tag.gpgsign true
+
+    # allowed_signers — without it, LOCAL verification (`git log --show-signature`,
+    # `git verify-commit`) reports "No principal matched" even though GitHub shows
+    # the commit as Verified. Maps your email to the key you just pasted.
+    local signer_email; signer_email="$(git config --global user.email)"
+    echo "$signer_email $SIGNING_KEY" > ~/.config/git/allowed_signers
+    chmod 644 ~/.config/git/allowed_signers
+    git config --global gpg.ssh.allowedsignersfile ~/.config/git/allowed_signers
+
     success "Commit signing configured. Your commits will now be signed via SSH (1Password)."
   else
     warn "No key pasted — skipping signing config. Run this phase again later if you want it."
@@ -416,13 +457,20 @@ Come back when 1Password is unlocked and the SSH agent is enabled."
 phase_6_signin() {
   pause "Sign into your other installed apps now:
 
-  • Slack       → your workspace
-  • Zed         → your account (for sync) if you want
-  • Chrome      → your Google account for bookmark sync (or skip)
-  • Conductor   → log in with your Claude account
-  • cmux        → it'll use your existing Claude Code login
-  • Bruno       → no account needed
-  • TablePlus   → enter your license or start the trial
+  • Slack        → your workspace
+  • Linear       → your workspace (the /issue-triage skill reads from it)
+  • Notion       → your account
+  • Zed          → your account (for sync) if you want
+  • Chrome       → your Google account for bookmark sync (or skip)
+  • Conductor    → log in with your Claude account
+  • cmux         → it'll use your existing Claude Code login
+  • Codex        → run \`codex\` in a terminal and sign in with OpenAI
+  • Bruno        → no account needed
+  • TablePlus    → enter your license or start the trial
+  • DataGrip     → JetBrains account or license key
+  • Screen Studio→ license key (in 1Password)
+  • App Store    → sign in BEFORE the Brewfile's \`mas\` lines can work; if you
+                   skipped it, re-run:  brew bundle --file=./Brewfile
 
 Then come back here."
 }
@@ -455,18 +503,28 @@ macOS will also prompt you on first use, so this can wait if you prefer."
 phase_9_ai_agents() {
   info "Phase 9: AI agent CLIs"
 
-  # Claude Code via npm (installed by mise's node)
-  if ! command -v claude &>/dev/null; then
-    npm install -g @anthropic-ai/claude-code
-    success "Claude Code installed"
-  else
-    success "Claude Code already installed"
-  fi
-
-  # Codex CLI — uncomment if you want it
-  # if ! command -v codex &>/dev/null; then
-  #   npm install -g @openai/codex
-  # fi
+  # npm globals under mise's Node. `mise activate` puts this bin dir on PATH,
+  # so no extra PATH plumbing is needed once the shell is reloaded.
+  #   claude — Claude Code
+  #   pi     — Pi coding agent (earendil-works)
+  # Codex is NOT here: it ships as a cask (see Brewfile), which bundles its CLI.
+  local npm_globals=(
+    "claude:@anthropic-ai/claude-code"
+    "pi:@earendil-works/pi-coding-agent"
+  )
+  local entry cmd pkg
+  for entry in "${npm_globals[@]}"; do
+    cmd="${entry%%:*}"; pkg="${entry#*:}"
+    if command -v "$cmd" &>/dev/null; then
+      success "$cmd already installed"
+    elif npm install -g "$pkg"; then
+      success "$cmd installed"
+    else
+      # Don't let one bad package abort the phase — the launchd backup below
+      # and the Claude settings merge still need to run.
+      warn "failed to install $pkg — retry later with: npm install -g $pkg"
+    fi
+  done
 
   # Global Claude defaults — merge without clobbering anything Claude writes itself:
   #  • cleanupPeriodDays  — transcript retention + stale subagent/background worktree

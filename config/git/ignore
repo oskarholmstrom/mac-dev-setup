@@ -37,3 +37,7 @@ htmlcov/
 # Claude reads .worktreeinclude from your main checkout, direnv reads .envrc anyway.
 .envrc
 .worktreeinclude
+
+# Claude Code's per-machine permission allowlist — absolute paths, never shareable.
+# (.claude/ itself stays tracked so project skills/settings can be committed.)
+**/.claude/settings.local.json

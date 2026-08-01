@@ -1,11 +1,17 @@
 # Brewfile — declarative list of everything to install via Homebrew
 # Run with: brew bundle --file=./Brewfile
+#
+# The `mas` entries at the bottom need you signed into the Mac App Store first.
+
+# ─── Taps ──────────────────────────────────────────────────────────
+tap "hashicorp/tap"       # official Terraform builds
 
 # ─── CLI essentials ────────────────────────────────────────────────
 brew "git"
 brew "gh"                 # GitHub CLI (PRs, issues, releases from terminal)
 brew "mise"               # Multi-language version manager (Node, Go, Ruby, etc.)
 brew "uv"                 # Python tooling (replaces pip + venv + pyenv for Python)
+brew "pnpm"               # Package manager used by the emfas repos
 
 # ─── Modern CLI replacements ───────────────────────────────────────
 brew "ripgrep"            # rg — better grep
@@ -36,6 +42,18 @@ brew "watchexec"          # Run a command when files change (`watchexec -e py py
 brew "mas"                # Mac App Store CLI — declare App Store apps too
 brew "croc"               # Send files/secrets between machines securely
 
+# ─── Cloud / infra ─────────────────────────────────────────────────
+brew "awscli"                     # `aws` CLI
+brew "hashicorp/tap/terraform"    # Terraform (from the tap declared above)
+
+# ─── Databases & document tooling ──────────────────────────────────
+# libpq is keg-only — its binaries (psql, pg_dump) are NOT symlinked into
+# /opt/homebrew/bin. The managed ~/.zshrc block adds them to PATH.
+brew "libpq"              # psql/pg_dump client without a full Postgres server
+brew "poppler"            # pdftotext/pdfimages — PDF extraction
+brew "graphviz"           # `dot` — render graphs (used by profilers, docs tooling)
+brew "create-dmg"         # Build signed .dmg installers (EmfasSaver releases)
+
 # ─── Optional: databases (uncomment if needed) ─────────────────────
 # brew "postgresql@16"
 # brew "redis"
@@ -55,6 +73,8 @@ cask "cmux"               # AI-agents-aware terminal (Ghostty-based) — in home
 cask "conductor"          # Parallel AI agent runner with GUI dashboard — in homebrew/cask
 cask "claude"
 cask "chatgpt"
+cask "codex"              # OpenAI's terminal coding agent. CLI-only cask — installs
+                          # the `codex` binary + shell completions, no .app bundle.
 
 # ─── Browsers ──────────────────────────────────────────────────────
 cask "google-chrome"      # For web dev + DevTools
@@ -63,6 +83,7 @@ cask "firefox"            # Cross-browser testing
 # ─── Development ───────────────────────────────────────────────────
 cask "orbstack"           # Docker alternative — way faster on Apple Silicon
 cask "tableplus"          # Database GUI
+cask "datagrip"           # JetBrains SQL IDE — heavier sibling of TablePlus
 cask "bruno"              # API client (Postman alternative, files in git)
 
 # ─── Security & secrets ────────────────────────────────────────────
@@ -73,6 +94,9 @@ cask "1password-cli"      # `op` command for scripting secrets
 cask "rectangle"          # Window management (keyboard shortcuts)
 #cask "raycast"            # App launcher — left off; going with Tuna instead
 cask "tuna"               # App launcher (tunaformac.com) — in homebrew/cask
+cask "linear"             # Issue tracker (the /issue-triage skill reads from it)
+cask "notion"             # Docs / wiki
+cask "screen-studio"      # Screen recording with auto-zoom — for demos & bug repros
 
 # ─── Optional ──────────────────────────────────────────────────────
 cask "homerow"          # Keyboard-only clicking — install once you decide
@@ -88,3 +112,14 @@ cask "slack"              # Work
 # Nerd Fonts have icons for Starship, file-type glyphs in Zed, etc.
 cask "font-jetbrains-mono-nerd-font"
 # cask "font-fira-code-nerd-font"   # Alternative
+
+# ═══════════════════════════════════════════════════════════════════
+# Mac App Store (via `mas` — declared as a brew above)
+# ═══════════════════════════════════════════════════════════════════
+# These FAIL unless you're signed into the App Store first. Open the App Store
+# app, sign in, then re-run `brew bundle`. The numbers are App Store IDs —
+# find one with `mas search <name>`, or dump your own with `mas list`.
+
+mas "Amphetamine", id: 937984704   # Keep the Mac awake — menu-bar toggle
+mas "Xcode",       id: 497799835   # Full Xcode (~10 GB, slow — comment out if you
+                                   # only need the CLI tools that phase 1 installs)

@@ -2,6 +2,13 @@
 // Mirrors Oskar's live Zed config as of the last sync.
 // Docs: https://zed.dev/docs/configuring-zed
 {
+  // `zed <path>` opens a new window instead of reusing the focused one —
+  // keeps one window per worktree.
+  "cli_default_open_behavior": "new_window",
+  "session": {
+    // Skip the "do you trust this folder?" prompt — every worktree is one.
+    "trust_all_worktrees": true
+  },
   "which_key": {
     "enabled": false
   },

@@ -24,7 +24,17 @@ watchexec	Re-run a command when files change	watchexec -e py pytest
 mas	Install Mac App Store apps from the CLI	mas install 497799835
 croc	Send files/secrets between machines	croc send model.pt
 op	1Password CLI (read secrets, SSH)	op read "op://Private/GitHub/token"
+aws	AWS CLI	aws s3 ls
+terraform	Provision infrastructure declaratively	terraform plan
+psql	Postgres client (from keg-only libpq)	psql "$DATABASE_URL"
+pdftotext	Extract text from a PDF (poppler)	pdftotext report.pdf -
+dot	Render graphs from .dot files (graphviz)	dot -Tpng g.dot -o g.png
+create-dmg	Build a .dmg installer from an .app	create-dmg Out.dmg MyApp.app
+pnpm	Fast npm-compatible package manager	pnpm install
+golangci-lint	Run all the Go linters at once	golangci-lint run
 claude	Claude Code agent in your terminal	claude
+pi	Pi coding agent (npm global under mise's node)	pi
+codex	OpenAI Codex CLI (ships with the Codex app)	codex
 claude-backup	Archive your Claude chat transcripts now (also runs daily)	claude-backup
 claude-code-transcripts	Render Claude Code sessions to browsable HTML	claude-code-transcripts all
 wt-local	New git worktree from your LOCAL HEAD, then open it	wt-local feat-x
