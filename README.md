@@ -55,7 +55,11 @@ Ghostty, login shell, a `brew bundle dump`, and the macOS defaults domains), the
 
 - **adopts** apps you installed by hand — anything in `/Applications` that matches
   a Brewfile cask is handed to Homebrew with `brew install --cask --adopt`, so it's
-  managed from then on without a redownload;
+  managed from then on without a redownload. `--adopt` is *not* atomic: brew moves
+  the app into the Caskroom before linking the cask's other artifacts, so a failure
+  partway through can delete the app. The script detects that and reinstalls the
+  cask to restore it, shouting at the end about anything it couldn't bring back
+  (app data lives in `~/Library` and survives regardless);
 - installs the missing apps/CLI, VS Code extensions, shell + configs, languages,
   and the agent CLIs;
 - **never clobbers a config you already have** — `deploy_config` skips existing

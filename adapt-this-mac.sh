@@ -59,6 +59,7 @@ echo ""
 adopt_unmanaged_casks() {
   info "Checking for hand-installed apps that Homebrew could manage…"
   local managed cask apps app found=0
+  local lost=()   # apps a failed adopt deleted and we could not restore
 
   managed="$(brew list --cask -1 2>/dev/null)"
 
@@ -79,8 +80,25 @@ adopt_unmanaged_casks() {
         if brew install --cask --adopt "$cask"; then
           success "adopted $cask"
           found=$((found + 1))
+        elif [ -d "/Applications/$app" ]; then
+          warn "could not adopt $cask — app left untouched"
         else
-          warn "could not adopt $cask — leaving it alone"
+          # `--adopt` is not atomic: brew moves the app into the Caskroom before
+          # it links the cask's other artifacts, and if a later artifact fails it
+          # purges that staging dir — taking your only copy with it. (Hit with
+          # obsidian, whose shipped build lacked the 'obsidian-cli' symlink target
+          # the cask expected: /Applications/Obsidian.app was already gone by then.)
+          # A plain install re-downloads and restores the app; user data lives in
+          # ~/Library and is untouched either way.
+          err "adopt of '$cask' DELETED /Applications/$app — restoring…"
+          if brew install --cask --force "$cask"; then
+            success "restored $app via a clean install of $cask"
+            found=$((found + 1))
+          else
+            err "could NOT restore $app — reinstall it manually:"
+            err "    brew install --cask $cask"
+            lost+=("$app (cask: $cask)")
+          fi
         fi
         break
       fi
@@ -91,6 +109,16 @@ adopt_unmanaged_casks() {
     success "nothing to adopt — every Brewfile cask is either managed or absent"
   else
     success "adopted $found app(s) into Homebrew"
+  fi
+
+  # Loud, repeated at the end — a deleted app scrolls off screen fast when the
+  # Brewfile phase dumps a few hundred lines right after it.
+  if [ ${#lost[@]} -gt 0 ]; then
+    echo ""
+    err "${BOLD}ATTENTION: ${#lost[@]} app(s) were removed and could not be restored:${NC}"
+    for app in "${lost[@]}"; do err "  • $app"; done
+    err "Their data in ~/Library is intact — reinstalling brings them back."
+    echo ""
   fi
 }
 

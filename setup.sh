@@ -421,21 +421,43 @@ Come back when done."
 phase_5_languages() {
   info "Phase 5: Languages"
 
+  # mise and uv both come from the Brewfile (phase 2). If that phase failed they
+  # won't be on PATH, and every command below dies with "command not found" —
+  # so check first instead of reporting success over a pile of errors.
+  local missing=()
+  command -v mise &>/dev/null || missing+=("mise")
+  command -v uv   &>/dev/null || missing+=("uv")
+  if [ ${#missing[@]} -gt 0 ]; then
+    err "Phase 5 SKIPPED — not on PATH: ${missing[*]}"
+    warn "Those install in phase 2 (Brewfile). Fix that phase, open a new shell,"
+    warn "then re-run. No languages were installed."
+    return 0   # don't abort the run under `set -e` — later phases still work
+  fi
+
   # mise needs to be activated for this shell
   eval "$(mise activate bash)"
 
+  # Each step is tracked so one failure doesn't get reported as overall success.
+  local failed=()
+
   # Global tool versions live in ~/.config/mise/config.toml (deployed in phase 3).
   # `mise install` reads that file and installs everything it declares (Node, Go).
-  mise install
+  mise install || failed+=("mise install")
 
   # Python via uv (separate from mise — better Python toolchain).
   # No version pin → installs the latest available CPython.
-  uv python install
+  uv python install || failed+=("uv python install")
 
   # Standalone Python CLIs (installed as isolated uv tools)
-  uv tool install claude-code-transcripts   # render Claude sessions to HTML
+  # claude-code-transcripts — render Claude sessions to HTML
+  uv tool install claude-code-transcripts || failed+=("uv tool install claude-code-transcripts")
 
-  success "Languages installed (mise tools from config.toml + latest Python via uv)"
+  if [ ${#failed[@]} -eq 0 ]; then
+    success "Languages installed (mise tools from config.toml + latest Python via uv)"
+  else
+    err "Phase 5 finished with errors — failed: ${failed[*]}"
+    warn "Re-run those by hand once the cause is fixed."
+  fi
 }
 
 # ─── Phase 3.5: 1Password sign-in (needed before SSH setup) ────────
