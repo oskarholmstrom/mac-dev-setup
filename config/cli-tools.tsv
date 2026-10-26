@@ -42,10 +42,10 @@ wt-prune	Remove git worktrees whose branch is already merged	wt-prune
 node	JavaScript runtime (managed by mise)	node script.js
 go	Go toolchain (managed by mise)	go run .
 python3	Python — prefer uv-managed venvs	uv run python script.py
-dust (opt)	Disk usage as a tree (du replacement)	dust
-duf (opt)	Disk-free overview (df replacement)	duf
-procs (opt)	Modern ps with color and tree view	procs
-sd (opt)	Simple find & replace (sed alternative)	sd 'foo' 'bar' file.txt
-hyperfine (opt)	Benchmark how long commands take	hyperfine 'ls -R'
-tokei (opt)	Count lines of code by language	tokei
-yazi (opt)	Fast TUI file manager	yazi
+dust	Disk usage as a tree (du replacement)	dust
+duf	Disk-free overview (df replacement)	duf
+procs	Modern ps with color and tree view	procs
+sd	Simple find & replace (sed alternative)	sd 'foo' 'bar' file.txt
+hyperfine	Benchmark how long commands take	hyperfine 'ls -R'
+tokei	Count lines of code by language	tokei
+yazi	Fast TUI file manager	yazi

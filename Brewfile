@@ -41,6 +41,13 @@ brew "shfmt"              # Format shell scripts
 brew "watchexec"          # Run a command when files change (`watchexec -e py pytest`)
 brew "mas"                # Mac App Store CLI — declare App Store apps too
 brew "croc"               # Send files/secrets between machines securely
+brew "dust"               # Disk usage as a tree (du replacement)
+brew "duf"                # Disk-free overview (df replacement)
+brew "procs"              # Modern ps with color and tree view
+brew "sd"                 # Simple find & replace (sed alternative)
+brew "hyperfine"          # Benchmark how long commands take
+brew "tokei"              # Count lines of code by language
+brew "yazi"               # Fast TUI file manager
 
 # ─── Cloud / infra ─────────────────────────────────────────────────
 brew "awscli"                     # `aws` CLI
