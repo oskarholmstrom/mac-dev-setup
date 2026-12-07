@@ -186,13 +186,19 @@ check_file "$HOME/.config/zed/keymap.json"
 check_file "$HOME/.config/cli-tools.tsv"
 check_file "$HOME/.config/git/ignore"
 check_file "$HOME/.config/karabiner/assets/complex_modifications/cmd-q-hold.json"
+check_file "$HOME/.claude/CLAUDE.md"
+check_file "$HOME/.claude/settings.json"
+check_file "$HOME/.claude/fix-transcript-mtimes.py"
 check_file "$HOME/.claude/backup-transcripts.sh"
+check_file "$HOME/.codex/config.toml"
 check_file "$HOME/.config/rex/init.lua"
 check_file "$HOME/.config/rex/agy-resume.py"
+check_file "$HOME/Library/Application Support/com.superlogical.rex/Shortcuts/shortcuts.json"
 check_file "$HOME/.gemini/config/hooks.json"
+check_file "$HOME/.gemini/config/mcp_config.json"
 
 echo ""
-echo "═══ Rex ═══"
+echo "═══ Rex & Agent Integrations ═══"
 REX_BIN=""
 if command -v rex &>/dev/null; then
   REX_BIN="$(command -v rex)"
@@ -213,10 +219,29 @@ if [ -n "$REX_BIN" ]; then
 else
   printf "${YELLOW}?${NC} rex CLI not found — install Rex.app first\n"
 fi
+REX_DARK="$(defaults read com.superlogical.rex Workspace.darkThemeID 2>/dev/null || echo)"
+REX_LIGHT="$(defaults read com.superlogical.rex Workspace.lightThemeID 2>/dev/null || echo)"
+if [ "$REX_DARK" = "static-noir" ] && [ "$REX_LIGHT" = "merino-light" ]; then
+  printf "${GREEN}✓${NC} Rex themes configured (%s / %s)\n" "$REX_DARK" "$REX_LIGHT"
+else
+  printf "${YELLOW}?${NC} Rex themes differ or unset (dark=%s light=%s)\n" "${REX_DARK:-unset}" "${REX_LIGHT:-unset}"
+fi
 if [ -f "$HOME/.gemini/config/hooks.json" ] && grep -q '"rex-resume"' "$HOME/.gemini/config/hooks.json"; then
   printf "${GREEN}✓${NC} Antigravity rex-resume hook registered\n"
 else
   printf "${YELLOW}?${NC} Antigravity rex-resume hook not found in ~/.gemini/config/hooks.json\n"
+fi
+if [ -f "$HOME/.gemini/config/mcp_config.json" ] && command -v jq &>/dev/null; then
+  AGY_MCPS="$(jq -r '.mcpServers | length' "$HOME/.gemini/config/mcp_config.json" 2>/dev/null || echo 0)"
+  printf "${GREEN}✓${NC} Antigravity MCP servers configured (%s)\n" "$AGY_MCPS"
+fi
+if [ -f "$HOME/.codex/config.toml" ]; then
+  CODEX_MCPS="$(grep -cE '^\[mcp_servers\.[^.]+\]$' "$HOME/.codex/config.toml" 2>/dev/null || echo 0)"
+  printf "${GREEN}✓${NC} Codex MCP servers configured (%s)\n" "$CODEX_MCPS"
+fi
+if [ -f "$HOME/.claude/settings.json" ] && command -v jq &>/dev/null; then
+  CLAUDE_PLUGINS="$(jq -r '[.enabledPlugins // {} | to_entries[] | select(.value == true)] | length' "$HOME/.claude/settings.json" 2>/dev/null || echo 0)"
+  printf "${GREEN}✓${NC} Claude Code plugins enabled (%s)\n" "$CLAUDE_PLUGINS"
 fi
 
 # A competing XDG Ghostty config would be silently ignored — flag it.

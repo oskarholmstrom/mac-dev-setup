@@ -29,10 +29,11 @@ On a Mac you already use, run `./adapt-this-mac.sh` instead — see below.
 | `adapt-this-mac.sh`     | Safely bring your *current* (already-configured) Mac to parity |
 | `vscode-extensions.txt` | VS Code extension list — replayed by `setup.sh` phase 2.5 |
 | `config/`               | Starter dotfiles (rex, ghostty, starship, mise, zed) — copied in |
-| `config/rex/`           | Rex `init.lua` (`resume.trust.agy`) + OSC 7577 Antigravity resume hook |
-| `config/gemini/`        | Antigravity `rex-resume` hook snippet merged into `~/.gemini/config/hooks.json` |
+| `config/rex/`           | Rex `init.lua` (`resume.trust.agy`), `agy-resume.py`, and `shortcuts.json` |
+| `config/claude/`        | Claude Code `CLAUDE.md`, `settings.json`, `fix-transcript-mtimes.py`, `backup-transcripts.sh` |
+| `config/codex/`         | Portable Codex `config.toml` + MCP servers and non-destructive `merge-config.py` |
+| `config/gemini/`        | Antigravity `mcp_config.json` + `rex-resume-hook.json` merged into `~/.gemini/config/` |
 | `config/cli-tools.tsv`  | CLI cheat-sheet behind the `tools` command (name/what/example) |
-| `config/claude/`        | Claude Code transcript-backup script (scheduled via launchd) |
 | `config/git/ignore`     | Global gitignore wired via `core.excludesfile`            |
 | `karabiner/`            | "Hold ⌘Q to quit" rule — copied in, enabled in the app    |
 
@@ -47,8 +48,12 @@ agent and break working auth, and phase 7 rewrites system prefs.
 Use `adapt-this-mac.sh` instead:
 
 ```bash
-./adapt-this-mac.sh   # backs up your dotfiles + defaults, adopts hand-installed
-                      # apps into brew, then runs only the additive phases
+./adapt-this-mac.sh          # conservative: backs up first, installs missing tools,
+                             # never overwrites existing dotfiles
+./adapt-this-mac.sh --sync   # exact parity: also updates all repo-managed dotfiles,
+                             # ~/.zshrc managed block, and Rex/Claude/Codex/Antigravity
+                             # configs (full backup taken first in ~/mac-setup-backup-*)
+./adapt-this-mac.sh --sync --with-defaults   # exact parity + macOS Finder/Dock/keyboard defaults
 ```
 
 It reuses `setup.sh`'s phase functions, snapshots everything it touches into
@@ -64,7 +69,8 @@ and the macOS defaults domains), then:
   cask to restore it, shouting at the end about anything it couldn't bring back
   (app data lives in `~/Library` and survives regardless);
 - installs the missing apps/CLI, VS Code extensions, shell + configs, `gh-dash`,
-  languages, agent CLIs, and Rex config/terminfo/hooks (`phase_9_5_rex`);
+  languages, Claude/Codex/Antigravity configs + MCPs + plugins (`phase_9_ai_agents`),
+  and Rex config/look & feel/shortcuts/terminfo/hooks (`phase_9_5_rex`);
 - **never clobbers a config you already have** — `deploy_config` skips existing
   files, and the script prints `diff` commands so you can review the drift yourself;
 - deliberately **skips** git/SSH and macOS defaults (it prints how to run those by hand).
@@ -127,10 +133,8 @@ So you can comment out phases, reorder them, or run individual phases by editing
 
 - Accessibility permissions (Apple makes these manual on purpose)
 - App license keys (paste them yourself; store in 1Password)
-- App preferences/themes (use each app's own sync feature)
+- Inline API keys (e.g. ElevenLabs MCP — move to 1Password `op://...` or add manually)
 - iCloud sign-in (personal decision per machine)
-- Claude Code's own settings beyond a couple of defaults — model, theme, effort,
-  and plugins are per-machine choices that Claude writes itself
 - `~/.claude/skills/` — personal skills live with the projects they serve
 
 ## Adding things over time

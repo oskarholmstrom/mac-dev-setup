@@ -12,12 +12,35 @@
 #                          could break working GitHub auth
 #       - macOS defaults → rewrites Finder/Dock/keyboard prefs and restarts the UI
 #
-# Usage:   ./adapt-this-mac.sh
+# Usage:
+#   ./adapt-this-mac.sh                     # conservative: never overwrites existing configs
+#   ./adapt-this-mac.sh --sync              # exact parity: syncs all repo-managed dotfiles,
+#                                           # zshrc block, and Claude/Codex/Antigravity/Rex configs
+#                                           # (full backup taken first in ~/mac-setup-backup-*)
+#   ./adapt-this-mac.sh --sync --with-defaults  # also applies macos-defaults.sh
 # Re-run:  safe — already-done steps skip.
 #
 
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+SYNC_CONFIGS=0
+APPLY_DEFAULTS=0
+for arg in "$@"; do
+  case "$arg" in
+    --sync)          SYNC_CONFIGS=1 ;;
+    --with-defaults) APPLY_DEFAULTS=1 ;;
+    -h|--help)
+      sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $arg (use --sync, --with-defaults, or --help)" >&2
+      exit 1
+      ;;
+  esac
+done
+export SYNC_CONFIGS
 
 # Load helpers + phase functions from setup.sh WITHOUT running its main().
 # (setup.sh enables `set -euo pipefail`; relax -e afterward so a single failed
@@ -25,7 +48,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/setup.sh"
 set +e
 
-echo "${BOLD}Adapt this Mac to the setup repo${NC}"
+if [ "$SYNC_CONFIGS" = "1" ]; then
+  echo "${BOLD}Sync this Mac to exact parity with mac-dev-setup${NC}"
+else
+  echo "${BOLD}Adapt this Mac to the setup repo${NC}"
+fi
 echo "================================="
 echo ""
 
@@ -46,8 +73,16 @@ done
 cp -R ~/.config/mise "$BK/mise" 2>/dev/null
 cp -R ~/.config/zed  "$BK/zed"  2>/dev/null
 cp -R ~/.config/rex  "$BK/rex"  2>/dev/null && success "saved Rex config"
-cp ~/.gemini/config/hooks.json "$BK/gemini.hooks.json" 2>/dev/null
-cp ~/.claude/settings.json     "$BK/claude.settings.json" 2>/dev/null
+cp ~/.config/starship.toml "$BK/starship.toml" 2>/dev/null
+cp ~/.config/cli-tools.tsv "$BK/cli-tools.tsv" 2>/dev/null
+cp ~/.config/git/ignore    "$BK/git.ignore"    2>/dev/null
+cp "$HOME/Library/Application Support/com.superlogical.rex/Shortcuts/shortcuts.json" \
+   "$BK/rex.shortcuts.json" 2>/dev/null
+cp ~/.gemini/config/hooks.json      "$BK/gemini.hooks.json" 2>/dev/null
+cp ~/.gemini/config/mcp_config.json "$BK/gemini.mcp_config.json" 2>/dev/null
+cp ~/.claude/settings.json          "$BK/claude.settings.json" 2>/dev/null
+cp ~/.claude/CLAUDE.md              "$BK/claude.CLAUDE.md" 2>/dev/null
+cp ~/.codex/config.toml             "$BK/codex.config.toml" 2>/dev/null
 cp "$HOME/Library/Application Support/com.mitchellh.ghostty/config" \
    "$BK/ghostty.appsupport.config" 2>/dev/null && success "saved Ghostty config"
 dscl . -read "/Users/$USER" UserShell > "$BK/login-shell.txt" 2>/dev/null
@@ -156,28 +191,40 @@ phase_3_shell                # appends the managed ~/.zshrc block + deploys conf
                              # (deploy_config never clobbers a config you already have)
 install_gh_extensions        # gh-dash (safe even though phase_4_git_ssh is skipped)
 phase_5_languages            # mise install (node, go, golangci-lint) + Python/tools via uv
-phase_9_ai_agents            # claude + pi npm globals, Claude defaults, transcript backup
-phase_9_5_rex                # Rex init.lua, agy-resume hook, terminfo + SSH guard, skill setup
+phase_9_ai_agents            # Claude, Codex, Antigravity configs, plugins, MCPs, transcript backup
+phase_9_5_rex                # Rex init.lua, shortcuts, look & feel, agy-resume hook, terminfo, skill setup
 
-# ─── Configs that already existed are NOT overwritten ──────────────
-# deploy_config skips any file that's already there, so your live Zed/Ghostty/
-# mise settings survive. Diff them against the repo to see what drifted:
+if [ "$APPLY_DEFAULTS" = "1" ]; then
+  phase_7_macos_defaults
+fi
+
+# ─── Config drift notice / skipped phases ──────────────────────────
 echo ""
-info "Configs already on this machine were left as-is. Check for drift with:"
-echo "    diff -u $HERE/config/rex/init.lua         ~/.config/rex/init.lua"
-echo "    diff -u $HERE/config/zed/settings.json    ~/.config/zed/settings.json"
-echo "    diff -u $HERE/config/mise/config.toml     ~/.config/mise/config.toml"
-echo "    diff -u $HERE/config/git/ignore           ~/.config/git/ignore"
-echo "    diff -u $HERE/config/cli-tools.tsv        ~/.config/cli-tools.tsv"
-echo "    diff -u $HERE/config/ghostty/config       \"\$HOME/Library/Application Support/com.mitchellh.ghostty/config\""
+if [ "$SYNC_CONFIGS" = "1" ]; then
+  success "All repo-managed dotfiles, shell block, and Rex/Claude/Codex/Antigravity configs synced (backup in $BK)."
+else
+  info "Configs already on this machine were left as-is (pass --sync to overwrite with repo copies). Check drift with:"
+  echo "    diff -u $HERE/config/rex/init.lua         ~/.config/rex/init.lua"
+  echo "    diff -u $HERE/config/rex/shortcuts.json   \"\$HOME/Library/Application Support/com.superlogical.rex/Shortcuts/shortcuts.json\""
+  echo "    diff -u $HERE/config/claude/CLAUDE.md     ~/.claude/CLAUDE.md"
+  echo "    diff -u $HERE/config/codex/config.toml    ~/.codex/config.toml"
+  echo "    diff -u $HERE/config/gemini/mcp_config.json ~/.gemini/config/mcp_config.json"
+  echo "    diff -u $HERE/config/zed/settings.json    ~/.config/zed/settings.json"
+  echo "    diff -u $HERE/config/mise/config.toml     ~/.config/mise/config.toml"
+  echo "    diff -u $HERE/config/git/ignore           ~/.config/git/ignore"
+  echo "    diff -u $HERE/config/cli-tools.tsv        ~/.config/cli-tools.tsv"
+  echo "    diff -u $HERE/config/ghostty/config       \"\$HOME/Library/Application Support/com.mitchellh.ghostty/config\""
+fi
 
 # ─── Deliberately NOT run here ─────────────────────────────────────
 echo ""
 warn "Skipped on purpose — run manually only if you want them on THIS machine:"
 warn "  • git/SSH     : setup.sh phase_4 — set up the 1Password SSH agent FIRST,"
 warn "                  or it will break your current GitHub SSH."
-warn "  • macOS prefs : preview ->  sed 's/^defaults write/echo &/' macos-defaults.sh | bash"
-warn "                  apply   ->  bash macos-defaults.sh   (domains backed up above)"
+if [ "$APPLY_DEFAULTS" != "1" ]; then
+  warn "  • macOS prefs : preview ->  sed 's/^defaults write/echo &/' macos-defaults.sh | bash"
+  warn "                  apply   ->  bash macos-defaults.sh   (or pass --with-defaults)"
+fi
 echo ""
 warn "If the 'mas' (App Store) entries failed: sign into the App Store app, then"
 warn "  brew bundle --file=\"$HERE/Brewfile\""

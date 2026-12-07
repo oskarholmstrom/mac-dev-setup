@@ -1,0 +1,25 @@
+{
+  "layer" : {
+    "bindings" : [
+      {
+        "action" : "session.next",
+        "keys" : [
+          "ctrl+cmd+right"
+        ],
+        "source" : "settings"
+      },
+      {
+        "action" : "session.previous",
+        "keys" : [
+          "ctrl+cmd+left"
+        ],
+        "source" : "settings"
+      }
+    ],
+    "name" : "settings"
+  },
+  "migrations" : [
+    "bracket-characters"
+  ],
+  "version" : 1
+}

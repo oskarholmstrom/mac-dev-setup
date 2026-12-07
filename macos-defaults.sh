@@ -63,7 +63,18 @@ defaults write com.superlogical.rex Workspace.darkThemeID -string "static-noir"
 defaults write com.superlogical.rex Workspace.lightThemeID -string "merino-light"
 defaults write com.superlogical.rex Workspace.interfaceStyle -string "useTheme"
 defaults write com.superlogical.rex Workspace.activityGrouping -string "priority"
+defaults write com.superlogical.rex Workspace.activityGroupingResetToPriority -bool true
 defaults write com.superlogical.rex Workspace.inactivePaneFadeMode -string "both"
+defaults write com.superlogical.rex Workspace.sidebarCollapsed -bool false
+defaults write com.superlogical.rex Workspace.sidebarPosition -string "left"
+defaults write com.superlogical.rex Workspace.sidebarShowsActivity -bool false
+defaults write com.superlogical.rex Workspace.sidebarWidth -float 319.0
+defaults write com.superlogical.rex Workspace.tabIconTintMode -string "off"
+defaults write com.superlogical.rex Workspace.tabStyle -string "vertical"
+defaults write com.superlogical.rex Workspace.usesStandardInactiveWindowPaneStyles -bool true
+defaults write com.superlogical.rex rex.agents.names-sessions -bool false
+defaults write com.superlogical.rex rex.server.automatic-restart-enabled -bool true
+defaults write com.superlogical.rex rex.server.tailnet-enabled -bool true
 
 # ─── Misc ──────────────────────────────────────────────────────────
 defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false  # Save to disk, not iCloud, by default

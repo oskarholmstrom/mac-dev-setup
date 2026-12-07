@@ -1,0 +1,76 @@
+# Portable Codex defaults and MCP servers (deployed by mac-dev-setup).
+# Machine-specific runtime entries (node_repl, marketplaces, hooks.state,
+# project trust levels) are written by Codex itself and left untouched on merge.
+
+model = "gpt-6.2-astra"
+model_reasoning_effort = "xhigh"
+service_tier = "fast"
+
+[tui]
+notification_condition = "always"
+notifications = true
+
+[desktop]
+followUpQueueMode = "steer"
+realtimeVoiceScreenContextEnabled = true
+
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = ["chrome-devtools-mcp@latest"]
+
+[mcp_servers.chrome-devtools.tools.click]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.evaluate_script]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.fill]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.hover]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.lighthouse_audit]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.navigate_page]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.new_page]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.press_key]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.resize_page]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.take_screenshot]
+approval_mode = "approve"
+
+[mcp_servers.chrome-devtools.tools.take_snapshot]
+approval_mode = "approve"
+
+[mcp_servers.postgres-local]
+command = "uvx"
+args = ["--python", "3.12", "--with", "mcp<2", "postgres-mcp", "--access-mode=unrestricted"]
+
+[mcp_servers.postgres-local.env]
+DATABASE_URI = "postgresql://postgres:postgres@localhost:5432/emfas"
+
+[mcp_servers.postgres-prod]
+command = "op"
+args = ["run", "--", "uvx", "--python", "3.12", "--with", "mcp<2", "postgres-mcp", "--access-mode=restricted"]
+
+[mcp_servers.postgres-prod.env]
+DATABASE_URI = "op://Development/PG Prod Emfas Read Only/connection_string"
+
+[mcp_servers.github]
+url = "https://api.githubcopilot.com/mcp/"
+enabled = false
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+
+[mcp_servers.notion]
+url = "https://mcp.notion.com/mcp"

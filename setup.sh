@@ -34,17 +34,25 @@ pause() {
   echo ""
 }
 
-# Copy a starter config into place, but never clobber an existing one.
+# Copy a starter config into place. By default never clobber an existing file;
+# when SYNC_CONFIGS=1 (set by `adapt-this-mac.sh --sync`), overwrite with the
+# repo's copy so another Mac matches this one exactly.
+SYNC_CONFIGS="${SYNC_CONFIGS:-0}"
+
 deploy_config() {
   local src="$1" dest="$2"
   if [ ! -f "$src" ]; then
     warn "missing starter config: $src (skipping)"
-  elif [ -e "$dest" ]; then
+  elif [ -e "$dest" ] && [ "$SYNC_CONFIGS" != "1" ]; then
     success "config already present, leaving as-is: $dest"
   else
     mkdir -p "$(dirname "$dest")"
     cp "$src" "$dest"
-    success "installed config: $dest"
+    if [ "$SYNC_CONFIGS" = "1" ]; then
+      success "synced config: $dest"
+    else
+      success "installed config: $dest"
+    fi
   fi
 }
 
@@ -78,7 +86,7 @@ phase_2_apps() {
   info "Phase 2: Installing apps via Brewfile"
   # Optional $1 = path to a Brewfile (adapt-this-mac.sh passes a trimmed one);
   # defaults to the repo Brewfile for a normal setup run.
-  local brewfile; brewfile="${1:-$(dirname "$0")/Brewfile}"
+  local brewfile; brewfile="${1:-$REPO_DIR/Brewfile}"
 
   # `brew update` first: a stale Homebrew can crash on the cask API.
   brew update
@@ -108,7 +116,7 @@ phase_2_apps() {
 # (regenerate anytime with: code --list-extensions > vscode-extensions.txt).
 phase_2_5_vscode_extensions() {
   info "Phase 2.5: VS Code extensions"
-  local ext_file; ext_file="$(dirname "$0")/vscode-extensions.txt"
+  local ext_file; ext_file="$REPO_DIR/vscode-extensions.txt"
 
   if ! command -v code &>/dev/null; then
     warn "'code' CLI not on PATH — open VS Code once, run the command palette's"
@@ -131,10 +139,10 @@ phase_2_5_vscode_extensions() {
 phase_3_shell() {
   info "Phase 3: Shell setup"
 
-  # Add config block to .zshrc only if not already there
-  if ! grep -q "# >>> mac-setup managed >>>" ~/.zshrc 2>/dev/null; then
-    cat >> ~/.zshrc <<'EOF'
-
+  # Write or (when SYNC_CONFIGS=1) replace the managed block in ~/.zshrc,
+  # leaving everything outside the markers untouched.
+  local zsh_block
+  zsh_block="$(cat <<'EOF'
 # >>> mac-setup managed >>>
 # ~/.local/bin (Claude Code native binary, Antigravity `agy`, uv tools)
 export PATH="$HOME/.local/bin:$PATH"
@@ -284,7 +292,27 @@ wt-local() {
 alias copy-migrations="$HOME/.claude/skills/copy-migrations/copy-migrations.sh"
 # <<< mac-setup managed <<<
 EOF
+)"
+  if ! grep -q "# >>> mac-setup managed >>>" ~/.zshrc 2>/dev/null; then
+    printf '\n%s\n' "$zsh_block" >> ~/.zshrc
     success "Shell config added to ~/.zshrc"
+  elif [ "$SYNC_CONFIGS" = "1" ] && grep -q "# <<< mac-setup managed <<<" ~/.zshrc 2>/dev/null; then
+    local tmp block_file
+    tmp="$(mktemp)"
+    block_file="$(mktemp)"
+    printf '%s\n' "$zsh_block" > "$block_file"
+    awk -v bf="$block_file" '
+      /^# >>> mac-setup managed >>>$/ {
+        while ((getline line < bf) > 0) print line
+        close(bf)
+        skip=1
+        next
+      }
+      /^# <<< mac-setup managed <<<$/ { skip=0; next }
+      !skip { print }
+    ' ~/.zshrc > "$tmp" && mv "$tmp" ~/.zshrc
+    rm -f "$block_file"
+    success "Shell config block synced in ~/.zshrc"
   else
     success "Shell config already in ~/.zshrc"
   fi
@@ -295,7 +323,7 @@ EOF
   fi
 
   # Starter configs (never overwrite an existing one)
-  local cfg; cfg="$(dirname "$0")/config"
+  local cfg; cfg="$REPO_DIR/config"
   # Ghostty on macOS reads from Application Support (it loads last / wins over XDG,
   # and is what the in-app Settings opens), so deploy there — not ~/.config — to
   # avoid a competing second config file.
@@ -309,7 +337,7 @@ EOF
 
   # Karabiner "hold ⌘Q to quit" rule — copied in; you still ENABLE it in the
   # Karabiner UI (Complex Modifications → Add rule). See phase 8.
-  deploy_config "$(dirname "$0")/karabiner/cmd-q-hold.json" \
+  deploy_config "$REPO_DIR/karabiner/cmd-q-hold.json" \
     "$HOME/.config/karabiner/assets/complex_modifications/cmd-q-hold.json"
 }
 
@@ -533,7 +561,7 @@ Then come back here."
 # ─── Phase 7: macOS defaults ───────────────────────────────────────
 phase_7_macos_defaults() {
   info "Phase 7: macOS preferences"
-  bash "$(dirname "$0")/macos-defaults.sh"
+  bash "$REPO_DIR/macos-defaults.sh"
 }
 
 # ─── Phase 8: Accessibility permissions ────────────────────────────
@@ -581,23 +609,85 @@ phase_9_ai_agents() {
     fi
   done
 
-  # Global Claude defaults — fill in missing keys without clobbering values
-  # you or Claude already customized (`$d + .` lets existing keys win).
-  #  • cleanupPeriodDays      — transcript retention (365 days)
-  #  • remoteControlAtStartup — turn on Remote Control for every interactive session
+  # ── Claude Code config, hooks, scripts, plugins ─────────────────
+  local cfg="$REPO_DIR/config"
   mkdir -p ~/.claude
-  CLAUDE_DEFAULTS='{ "cleanupPeriodDays": 365, "remoteControlAtStartup": true }'
-  if [ -f ~/.claude/settings.json ] && command -v jq &>/dev/null; then
-    tmp="$(mktemp)"
-    jq --argjson d "$CLAUDE_DEFAULTS" '$d + .' ~/.claude/settings.json > "$tmp" && mv "$tmp" ~/.claude/settings.json
-  elif [ ! -f ~/.claude/settings.json ]; then
-    echo "$CLAUDE_DEFAULTS" > ~/.claude/settings.json
+
+  deploy_config "$cfg/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
+
+  cp "$cfg/claude/fix-transcript-mtimes.py" ~/.claude/fix-transcript-mtimes.py
+  chmod +x ~/.claude/fix-transcript-mtimes.py
+  success "installed ~/.claude/fix-transcript-mtimes.py"
+
+  # Merge portable Claude settings (model, effort, theme, plugins, autoMode,
+  # fix-transcript-mtimes hook). Default preserves existing scalar values;
+  # SYNC_CONFIGS=1 lets repo settings win while still preserving existing hooks
+  # (like Rex's or Superset's) and any extra plugins.
+  if command -v jq &>/dev/null; then
+    local claude_defaults
+    claude_defaults="$(sed "s|__HOME__|$HOME|g" "$cfg/claude/settings.json")"
+    if [ -f ~/.claude/settings.json ]; then
+      local tmp jq_merge
+      tmp="$(mktemp)"
+      if [ "$SYNC_CONFIGS" = "1" ]; then
+        jq_merge='
+          ($d | del(.hooks, .enabledPlugins, .modelSettings)) as $scalars |
+          (. + $scalars)
+          | .enabledPlugins = ((.enabledPlugins // {}) + ($d.enabledPlugins // {}))
+          | .modelSettings = ((.modelSettings // {}) + ($d.modelSettings // {}))
+        '
+      else
+        jq_merge='
+          ($d | del(.hooks, .enabledPlugins, .modelSettings)) as $scalars |
+          ($scalars + .)
+          | .enabledPlugins = (($d.enabledPlugins // {}) + (.enabledPlugins // {}))
+          | .modelSettings = (($d.modelSettings // {}) + (.modelSettings // {}))
+        '
+      fi
+      jq --argjson d "$claude_defaults" "
+        $jq_merge
+        | .hooks = (.hooks // {})
+        | .hooks.SessionStart = (
+            (.hooks.SessionStart // []) as \$existing |
+            if (\$existing | any(.hooks[]?.command? // \"\" | contains(\"fix-transcript-mtimes.py\")))
+            then \$existing
+            else (\$d.hooks.SessionStart + \$existing)
+            end
+          )
+      " ~/.claude/settings.json > "$tmp" && mv "$tmp" ~/.claude/settings.json
+    else
+      printf '%s\n' "$claude_defaults" > ~/.claude/settings.json
+    fi
+    success "Claude settings merged into ~/.claude/settings.json"
+  else
+    warn "jq not installed — skipping ~/.claude/settings.json merge"
   fi
-  success "Claude defaults ensured (cleanupPeriodDays=365, remoteControlAtStartup=true)"
+
+  # Install official Claude plugins declared in settings.json (non-fatal if
+  # Claude isn't logged in yet).
+  if command -v claude &>/dev/null; then
+    local claude_plugins=(
+      "chrome-devtools-mcp@claude-plugins-official"
+      "swift-lsp@claude-plugins-official"
+      "notion@claude-plugins-official"
+      "posthog@claude-plugins-official"
+    )
+    local plugin
+    for plugin in "${claude_plugins[@]}"; do
+      if [ -f ~/.claude/plugins/installed_plugins.json ] \
+         && grep -q "\"$plugin\"" ~/.claude/plugins/installed_plugins.json 2>/dev/null; then
+        success "Claude plugin already installed: $plugin"
+      elif claude plugin install "$plugin" >/dev/null 2>&1; then
+        success "Claude plugin installed: $plugin"
+      else
+        warn "Claude plugin install skipped/failed: $plugin (log in to claude and run: claude plugin install $plugin)"
+      fi
+    done
+  fi
 
   # Transcript backup forever: install the script and schedule it daily. rsync
   # has no --delete, so transcripts Claude later prunes are kept in the archive.
-  cp "$REPO_DIR/config/claude/backup-transcripts.sh" ~/.claude/backup-transcripts.sh
+  cp "$cfg/claude/backup-transcripts.sh" ~/.claude/backup-transcripts.sh
   chmod +x ~/.claude/backup-transcripts.sh
   mkdir -p ~/Library/LaunchAgents
   cat > ~/Library/LaunchAgents/com.claude.transcripts-backup.plist <<PLIST
@@ -620,6 +710,53 @@ PLIST
   launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.claude.transcripts-backup.plist || true
   success "Transcript backup scheduled daily -> ~/Documents/Claude-Transcripts"
 
+  # ── Codex config & MCP servers ──────────────────────────────────
+  local codex_res codex_args=()
+  [ "$SYNC_CONFIGS" = "1" ] && codex_args+=(--sync)
+  if codex_res="$(python3 "$cfg/codex/merge-config.py" "${codex_args[@]}" "$cfg/codex/config.toml" "$HOME/.codex/config.toml")"; then
+    success "Codex config (~/.codex/config.toml): $codex_res"
+  else
+    warn "Codex config merge failed — inspect $cfg/codex/config.toml"
+  fi
+
+  # ── Antigravity (`agy`) MCP servers & plugins ───────────────────
+  mkdir -p ~/.gemini/config
+  if command -v jq &>/dev/null; then
+    local agy_mcp
+    agy_mcp="$(sed "s|__HOME__|$HOME|g" "$cfg/gemini/mcp_config.json")"
+    if [ -f ~/.gemini/config/mcp_config.json ]; then
+      local tmp mcp_expr
+      tmp="$(mktemp)"
+      if [ "$SYNC_CONFIGS" = "1" ]; then
+        mcp_expr='.mcpServers = ((.mcpServers // {}) + $src.mcpServers)'
+      else
+        mcp_expr='.mcpServers = ($src.mcpServers + (.mcpServers // {}))'
+      fi
+      jq --argjson src "$agy_mcp" "$mcp_expr" \
+        ~/.gemini/config/mcp_config.json > "$tmp" && mv "$tmp" ~/.gemini/config/mcp_config.json
+    else
+      printf '%s\n' "$agy_mcp" > ~/.gemini/config/mcp_config.json
+    fi
+    success "Antigravity MCP servers merged into ~/.gemini/config/mcp_config.json"
+  else
+    warn "jq not installed — skipping ~/.gemini/config/mcp_config.json merge"
+  fi
+
+  if command -v agy &>/dev/null; then
+    local agy_installed agy_plugin agy_name
+    agy_installed="$(agy plugin list 2>/dev/null || true)"
+    for agy_plugin in "gdrive@antigravity-plugins-official" "gmail@antigravity-plugins-official"; do
+      agy_name="${agy_plugin%%@*}"
+      if grep -qE "^- ${agy_name}\b" <<<"$agy_installed"; then
+        success "Antigravity plugin already installed: $agy_name"
+      elif agy plugin install "$agy_plugin" >/dev/null 2>&1; then
+        success "Antigravity plugin installed: $agy_name"
+      else
+        warn "Antigravity plugin install skipped/failed: $agy_plugin (retry: agy plugin install $agy_plugin)"
+      fi
+    done
+  fi
+
   if [ ! -f ~/.claude.json ]; then
     pause "Run \`claude\` once to log in to Claude Code, then return here.
 (You can skip this and do it later inside Rex/cmux/Conductor.)"
@@ -628,7 +765,7 @@ PLIST
 
 # ─── Phase 9.5: Rex terminal multiplexer + Antigravity auto-resume ─
 phase_9_5_rex() {
-  info "Phase 9.5: Rex terminal config & agent integrations"
+  info "Phase 9.5: Rex terminal config, look & feel, and agent integrations"
 
   local cfg="$REPO_DIR/config"
   mkdir -p ~/.config/rex
@@ -638,10 +775,10 @@ phase_9_5_rex() {
   chmod +x ~/.config/rex/agy-resume.py
   success "installed ~/.config/rex/agy-resume.py"
 
-  # ~/.config/rex/init.lua — copy on fresh machine; on an existing Mac that
-  # already has Rex's default stub (or custom bindings) without the agy rule,
-  # append just the resume.trust.agy rule so existing bindings stay intact.
-  if [ ! -f ~/.config/rex/init.lua ]; then
+  # ~/.config/rex/init.lua — copy on fresh machine or under --sync; otherwise,
+  # if an existing init.lua lacks the agy rule, append just resume.trust.agy so
+  # existing bindings stay intact.
+  if [ ! -f ~/.config/rex/init.lua ] || [ "$SYNC_CONFIGS" = "1" ]; then
     cp "$cfg/rex/init.lua" ~/.config/rex/init.lua
     success "installed ~/.config/rex/init.lua"
   elif ! grep -q 'resume\.trust\.agy' ~/.config/rex/init.lua; then
@@ -653,6 +790,10 @@ phase_9_5_rex() {
   else
     success "~/.config/rex/init.lua already defines resume.trust.agy"
   fi
+
+  # Custom Rex keyboard shortcuts (ctrl+cmd+left/right for previous/next session).
+  deploy_config "$cfg/rex/shortcuts.json" \
+    "$HOME/Library/Application Support/com.superlogical.rex/Shortcuts/shortcuts.json"
 
   # Register Antigravity `rex-resume` hook in ~/.gemini/config/hooks.json,
   # preserving any other hooks (like rex-title) already configured there.
@@ -673,16 +814,25 @@ phase_9_5_rex() {
     warn "jq not installed — merge $cfg/gemini/rex-resume-hook.json into ~/.gemini/config/hooks.json manually"
   fi
 
-  # Apply Rex UI defaults only if not already customized on this Mac.
-  if ! defaults read com.superlogical.rex Workspace.darkThemeID &>/dev/null; then
-    defaults write com.superlogical.rex Workspace.appearance -string "system"
-    defaults write com.superlogical.rex Workspace.darkThemeID -string "static-noir"
-    defaults write com.superlogical.rex Workspace.lightThemeID -string "merino-light"
-    defaults write com.superlogical.rex Workspace.interfaceStyle -string "useTheme"
-    defaults write com.superlogical.rex Workspace.activityGrouping -string "priority"
-    defaults write com.superlogical.rex Workspace.inactivePaneFadeMode -string "both"
-    success "applied default Rex UI preferences (static-noir / merino-light)"
-  fi
+  # Apply Rex look & feel + server defaults (backed up by adapt-this-mac.sh first).
+  defaults write com.superlogical.rex Workspace.appearance -string "system"
+  defaults write com.superlogical.rex Workspace.darkThemeID -string "static-noir"
+  defaults write com.superlogical.rex Workspace.lightThemeID -string "merino-light"
+  defaults write com.superlogical.rex Workspace.interfaceStyle -string "useTheme"
+  defaults write com.superlogical.rex Workspace.activityGrouping -string "priority"
+  defaults write com.superlogical.rex Workspace.activityGroupingResetToPriority -bool true
+  defaults write com.superlogical.rex Workspace.inactivePaneFadeMode -string "both"
+  defaults write com.superlogical.rex Workspace.sidebarCollapsed -bool false
+  defaults write com.superlogical.rex Workspace.sidebarPosition -string "left"
+  defaults write com.superlogical.rex Workspace.sidebarShowsActivity -bool false
+  defaults write com.superlogical.rex Workspace.sidebarWidth -float 319.0
+  defaults write com.superlogical.rex Workspace.tabIconTintMode -string "off"
+  defaults write com.superlogical.rex Workspace.tabStyle -string "vertical"
+  defaults write com.superlogical.rex Workspace.usesStandardInactiveWindowPaneStyles -bool true
+  defaults write com.superlogical.rex rex.agents.names-sessions -bool false
+  defaults write com.superlogical.rex rex.server.automatic-restart-enabled -bool true
+  defaults write com.superlogical.rex rex.server.tailnet-enabled -bool true
+  success "applied Rex look & feel + server preferences (static-noir / merino-light, vertical left sidebar)"
 
   # Find the rex CLI (either on PATH or bundled inside Rex.app).
   local rex_bin=""

@@ -1,0 +1,87 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ],
+      "command": "npx"
+    },
+    "circleback": {
+      "url": "https://app.circleback.ai/api/mcp"
+    },
+    "figma": {
+      "url": "https://mcp.figma.com/mcp"
+    },
+    "grafana": {
+      "headers": {
+        "X-Grafana-URL": "https://emfas.grafana.net"
+      },
+      "url": "https://mcp.grafana.com/mcp"
+    },
+    "linear-server": {
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "notion": {
+      "url": "https://mcp.notion.com/mcp"
+    },
+    "plain": {
+      "disabled": true,
+      "url": "https://mcp.plain.com/mcp"
+    },
+    "postgres-local": {
+      "args": [
+        "--python",
+        "3.12",
+        "--overrides",
+        "__HOME__/emfas/mcp-uv-overrides.txt",
+        "--with",
+        "mcp<2",
+        "postgres-mcp",
+        "--access-mode=unrestricted"
+      ],
+      "command": "/opt/homebrew/bin/uvx",
+      "env": {
+        "DATABASE_URI": "postgresql://postgres:postgres@localhost:5432/emfas"
+      }
+    },
+    "postgres-prod": {
+      "args": [
+        "run",
+        "--",
+        "/opt/homebrew/bin/uvx",
+        "--python",
+        "3.12",
+        "--overrides",
+        "__HOME__/emfas/mcp-uv-overrides.txt",
+        "--with",
+        "mcp<2",
+        "postgres-mcp",
+        "--access-mode=restricted"
+      ],
+      "command": "/opt/homebrew/bin/op",
+      "env": {
+        "DATABASE_URI": "op://Development/PG Prod Emfas Read Only/connection_string"
+      }
+    },
+    "posthog": {
+      "url": "https://mcp.posthog.com/mcp"
+    },
+    "slack": {
+      "args": [
+        "run",
+        "--",
+        "/bin/sh",
+        "-c",
+        "PATH=\"__HOME__/.local/share/mise/installs/node/lts/bin:/opt/homebrew/bin:$PATH\" exec npx -y mcp-remote https://mcp.slack.com/mcp --header \"Authorization: Bearer $SLACK_MCP_TOKEN\""
+      ],
+      "command": "/opt/homebrew/bin/op",
+      "env": {
+        "SLACK_MCP_TOKEN": "op://Development/Antigravity Slack MCP/credential"
+      }
+    },
+    "zero-crm": {
+      "url": "https://api.zero.inc/mcp"
+    }
+  }
+}
