@@ -22,6 +22,7 @@ brew "git-delta"          # better git diff viewer
 brew "fzf"                # fuzzy finder (Ctrl+R for history, Ctrl+T for files)
 brew "jq"                 # JSON processor
 brew "yq"                 # YAML processor
+brew "jless"              # Interactive viewer for large JSON (folding, search)
 
 # ─── Shell ─────────────────────────────────────────────────────────
 brew "starship"           # Cross-shell prompt with git/lang/etc. info
@@ -52,13 +53,17 @@ brew "yazi"               # Fast TUI file manager
 # ─── Cloud / infra ─────────────────────────────────────────────────
 brew "awscli"                     # `aws` CLI
 brew "hashicorp/tap/terraform"    # Terraform (from the tap declared above)
+cask "gcloud-cli"                 # Google Cloud SDK (`gcloud`)
 
 # ─── Databases & document tooling ──────────────────────────────────
 # libpq is keg-only — its binaries (psql, pg_dump) are NOT symlinked into
 # /opt/homebrew/bin. The managed ~/.zshrc block adds them to PATH.
 brew "libpq"              # psql/pg_dump client without a full Postgres server
+brew "pgcli"              # psql with autocomplete and syntax highlighting
 brew "poppler"            # pdftotext/pdfimages — PDF extraction
 brew "graphviz"           # `dot` — render graphs (used by profilers, docs tooling)
+brew "ffmpeg"             # Media conversion / trimming
+brew "pandoc"             # Document converter (Markdown, PDF, DOCX)
 brew "create-dmg"         # Build signed .dmg installers (EmfasSaver releases)
 
 # ─── Optional: databases (uncomment if needed) ─────────────────────
@@ -75,6 +80,9 @@ cask "zed"                # Primary editor
 cask "visual-studio-code" # Backup / for things that require it
 
 # ─── Terminal & AI agent tools ─────────────────────────────────────
+# Rex (Superlogical) and Antigravity (`agy`) aren't in Homebrew Cask yet —
+# install Rex.app manually, then phase_9_5_rex wires up its config, terminfo,
+# agent skills/hooks, and agy auto-resume.
 cask "ghostty"            # Terminal emulator
 cask "cmux"               # AI-agents-aware terminal (Ghostty-based) — in homebrew/cask
 cask "conductor"          # Parallel AI agent runner with GUI dashboard — in homebrew/cask

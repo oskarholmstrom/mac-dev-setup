@@ -2,6 +2,12 @@
 // Mirrors Oskar's live Zed config as of the last sync.
 // Docs: https://zed.dev/docs/configuring-zed
 {
+  "git": {
+    "diff_base": "default_branch"
+  },
+  "tabs": {
+    "activate_on_close": "history"
+  },
   // `zed <path>` opens a new window instead of reusing the focused one —
   // keeps one window per worktree.
   "cli_default_open_behavior": "new_window",

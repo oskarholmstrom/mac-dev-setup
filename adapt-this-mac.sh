@@ -40,11 +40,14 @@ git config --global --list > "$BK/gitconfig.list" 2>/dev/null
 if brew bundle dump --describe --force --file="$BK/Brewfile.before" 2>/dev/null; then
   success "snapshotted current Homebrew state -> $BK/Brewfile.before"
 fi
-for d in com.apple.finder com.apple.dock NSGlobalDomain com.apple.screencapture; do
+for d in com.apple.finder com.apple.dock NSGlobalDomain com.apple.screencapture com.superlogical.rex; do
   defaults export "$d" "$BK/defaults.$d.plist" 2>/dev/null
 done
 cp -R ~/.config/mise "$BK/mise" 2>/dev/null
 cp -R ~/.config/zed  "$BK/zed"  2>/dev/null
+cp -R ~/.config/rex  "$BK/rex"  2>/dev/null && success "saved Rex config"
+cp ~/.gemini/config/hooks.json "$BK/gemini.hooks.json" 2>/dev/null
+cp ~/.claude/settings.json     "$BK/claude.settings.json" 2>/dev/null
 cp "$HOME/Library/Application Support/com.mitchellh.ghostty/config" \
    "$BK/ghostty.appsupport.config" 2>/dev/null && success "saved Ghostty config"
 dscl . -read "/Users/$USER" UserShell > "$BK/login-shell.txt" 2>/dev/null
@@ -151,17 +154,21 @@ phase_2_apps "$ADAPT_BREWFILE"  # CLI tools, casks, and the `mas` App Store apps
 phase_2_5_vscode_extensions  # extensions from vscode-extensions.txt
 phase_3_shell                # appends the managed ~/.zshrc block + deploys configs
                              # (deploy_config never clobbers a config you already have)
-phase_5_languages            # mise install (node, go, golangci-lint) + Python via uv
+install_gh_extensions        # gh-dash (safe even though phase_4_git_ssh is skipped)
+phase_5_languages            # mise install (node, go, golangci-lint) + Python/tools via uv
 phase_9_ai_agents            # claude + pi npm globals, Claude defaults, transcript backup
+phase_9_5_rex                # Rex init.lua, agy-resume hook, terminfo + SSH guard, skill setup
 
 # ─── Configs that already existed are NOT overwritten ──────────────
 # deploy_config skips any file that's already there, so your live Zed/Ghostty/
 # mise settings survive. Diff them against the repo to see what drifted:
 echo ""
 info "Configs already on this machine were left as-is. Check for drift with:"
+echo "    diff -u $HERE/config/rex/init.lua         ~/.config/rex/init.lua"
 echo "    diff -u $HERE/config/zed/settings.json    ~/.config/zed/settings.json"
 echo "    diff -u $HERE/config/mise/config.toml     ~/.config/mise/config.toml"
 echo "    diff -u $HERE/config/git/ignore           ~/.config/git/ignore"
+echo "    diff -u $HERE/config/cli-tools.tsv        ~/.config/cli-tools.tsv"
 echo "    diff -u $HERE/config/ghostty/config       \"\$HOME/Library/Application Support/com.mitchellh.ghostty/config\""
 
 # ─── Deliberately NOT run here ─────────────────────────────────────

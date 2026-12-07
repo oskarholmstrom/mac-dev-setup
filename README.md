@@ -1,7 +1,7 @@
 # Mac setup
 
 My personal macOS dev-machine bootstrap: Homebrew packages, dotfiles (zsh,
-Ghostty, Starship, Zed, mise), macOS defaults, and a verifier. A sketch — meant
+Rex, Ghostty, Starship, Zed, mise), macOS defaults, and a verifier. A sketch — meant
 to be read and edited, not run blindly on someone else's machine.
 
 ## Quick start
@@ -28,7 +28,9 @@ On a Mac you already use, run `./adapt-this-mac.sh` instead — see below.
 | `verify.sh`             | Post-install check — prints ✓/✗ for each thing            |
 | `adapt-this-mac.sh`     | Safely bring your *current* (already-configured) Mac to parity |
 | `vscode-extensions.txt` | VS Code extension list — replayed by `setup.sh` phase 2.5 |
-| `config/`               | Starter dotfiles (ghostty, starship, mise, zed) — copied in |
+| `config/`               | Starter dotfiles (rex, ghostty, starship, mise, zed) — copied in |
+| `config/rex/`           | Rex `init.lua` (`resume.trust.agy`) + OSC 7577 Antigravity resume hook |
+| `config/gemini/`        | Antigravity `rex-resume` hook snippet merged into `~/.gemini/config/hooks.json` |
 | `config/cli-tools.tsv`  | CLI cheat-sheet behind the `tools` command (name/what/example) |
 | `config/claude/`        | Claude Code transcript-backup script (scheduled via launchd) |
 | `config/git/ignore`     | Global gitignore wired via `core.excludesfile`            |
@@ -51,7 +53,8 @@ Use `adapt-this-mac.sh` instead:
 
 It reuses `setup.sh`'s phase functions, snapshots everything it touches into
 `~/mac-setup-backup-<timestamp>/` first (zshrc, gitconfig, ssh config, mise, Zed,
-Ghostty, login shell, a `brew bundle dump`, and the macOS defaults domains), then:
+Rex, Antigravity hooks, Claude settings, Ghostty, login shell, a `brew bundle dump`,
+and the macOS defaults domains), then:
 
 - **adopts** apps you installed by hand — anything in `/Applications` that matches
   a Brewfile cask is handed to Homebrew with `brew install --cask --adopt`, so it's
@@ -60,8 +63,8 @@ Ghostty, login shell, a `brew bundle dump`, and the macOS defaults domains), the
   partway through can delete the app. The script detects that and reinstalls the
   cask to restore it, shouting at the end about anything it couldn't bring back
   (app data lives in `~/Library` and survives regardless);
-- installs the missing apps/CLI, VS Code extensions, shell + configs, languages,
-  and the agent CLIs;
+- installs the missing apps/CLI, VS Code extensions, shell + configs, `gh-dash`,
+  languages, agent CLIs, and Rex config/terminfo/hooks (`phase_9_5_rex`);
 - **never clobbers a config you already have** — `deploy_config` skips existing
   files, and the script prints `diff` commands so you can review the drift yourself;
 - deliberately **skips** git/SSH and macOS defaults (it prints how to run those by hand).

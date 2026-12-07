@@ -41,16 +41,34 @@ check_cmd eza
 check_cmd fzf
 check_cmd jq
 check_cmd yq
+check_cmd jless
 check_cmd starship
 check_cmd direnv
 check_cmd delta
+check_cmd dust
+check_cmd duf
+check_cmd procs
+check_cmd sd
+check_cmd hyperfine
+check_cmd tokei
+check_cmd yazi
 check_cmd mas
 check_cmd aws
+check_cmd gcloud
 check_cmd terraform
 check_cmd psql          # from keg-only libpq — proves the PATH export is live
+check_cmd pgcli
 check_cmd pdftotext     # poppler
 check_cmd dot           # graphviz
+check_cmd ffmpeg
+check_cmd pandoc
 check_cmd create-dmg
+check_cmd modal
+if gh extension list 2>/dev/null | grep -q "dlvhdr/gh-dash"; then
+  printf "${GREEN}✓${NC} %-12s installed\n" "gh-dash"
+else
+  printf "${RED}✗${NC} %-12s ${RED}missing${NC}\n" "gh-dash"
+fi
 
 echo ""
 echo "═══ Languages ═══"
@@ -64,11 +82,13 @@ check_cmd python3
 echo ""
 echo "═══ AI agent CLIs ═══"
 check_cmd claude       # Claude Code
+check_cmd agy          # Antigravity CLI
 check_cmd pi           # Pi coding agent (npm global under mise's Node)
 check_cmd codex        # CLI-only cask — no .app to check for
 
 echo ""
 echo "═══ Apps ═══"
+check_app "Rex"
 check_app "Zed"
 check_app "Visual Studio Code"
 check_app "Ghostty"
@@ -167,6 +187,37 @@ check_file "$HOME/.config/cli-tools.tsv"
 check_file "$HOME/.config/git/ignore"
 check_file "$HOME/.config/karabiner/assets/complex_modifications/cmd-q-hold.json"
 check_file "$HOME/.claude/backup-transcripts.sh"
+check_file "$HOME/.config/rex/init.lua"
+check_file "$HOME/.config/rex/agy-resume.py"
+check_file "$HOME/.gemini/config/hooks.json"
+
+echo ""
+echo "═══ Rex ═══"
+REX_BIN=""
+if command -v rex &>/dev/null; then
+  REX_BIN="$(command -v rex)"
+elif [ -x "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex" ]; then
+  REX_BIN="/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+fi
+if [ -n "$REX_BIN" ]; then
+  if "$REX_BIN" terminfo status 2>/dev/null | grep -q "^Ready:"; then
+    printf "${GREEN}✓${NC} xterm-rex terminfo + SSH guard ready\n"
+  else
+    printf "${YELLOW}?${NC} xterm-rex terminfo not ready — run: %s terminfo setup\n" "$REX_BIN"
+  fi
+  if "$REX_BIN" config check 2>/dev/null | grep -q "agy ("; then
+    printf "${GREEN}✓${NC} Rex config valid (resume.trust.agy loaded)\n"
+  else
+    printf "${YELLOW}?${NC} Rex config missing resume.trust.agy or has errors — run: %s config check\n" "$REX_BIN"
+  fi
+else
+  printf "${YELLOW}?${NC} rex CLI not found — install Rex.app first\n"
+fi
+if [ -f "$HOME/.gemini/config/hooks.json" ] && grep -q '"rex-resume"' "$HOME/.gemini/config/hooks.json"; then
+  printf "${GREEN}✓${NC} Antigravity rex-resume hook registered\n"
+else
+  printf "${YELLOW}?${NC} Antigravity rex-resume hook not found in ~/.gemini/config/hooks.json\n"
+fi
 
 # A competing XDG Ghostty config would be silently ignored — flag it.
 if [ -f "$HOME/.config/ghostty/config" ]; then

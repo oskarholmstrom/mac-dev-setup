@@ -10,6 +10,8 @@
 
 set -euo pipefail
 
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # ─── Colors ────────────────────────────────────────────────────────
 RED=$'\033[0;31m'
 GREEN=$'\033[0;32m'
@@ -134,6 +136,9 @@ phase_3_shell() {
     cat >> ~/.zshrc <<'EOF'
 
 # >>> mac-setup managed >>>
+# ~/.local/bin (Claude Code native binary, Antigravity `agy`, uv tools)
+export PATH="$HOME/.local/bin:$PATH"
+
 # libpq is keg-only, so psql/pg_dump aren't symlinked into /opt/homebrew/bin.
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
 
@@ -273,6 +278,10 @@ wt-local() {
   fi
   cd "$dir" && echo "→ $dir  (branch worktree-$1, from local HEAD). Run: claude  or  codex"
 }
+
+# copy-migrations — run inside an emfas worktree when `make dev` panics with
+# "unknown migration in database". `--clean` deletes the untracked copies.
+alias copy-migrations="$HOME/.claude/skills/copy-migrations/copy-migrations.sh"
 # <<< mac-setup managed <<<
 EOF
     success "Shell config added to ~/.zshrc"
@@ -415,6 +424,26 @@ Come back when done."
   else
     warn "No key pasted — skipping signing config. Run this phase again later if you want it."
   fi
+
+  install_gh_extensions
+}
+
+# Standalone helper so adapt-this-mac.sh (which skips phase_4_git_ssh) can
+# still install gh extensions safely.
+install_gh_extensions() {
+  if ! command -v gh &>/dev/null; then
+    warn "gh not on PATH — skipping gh extensions"
+    return 0
+  fi
+
+  # gh-dash is a gh extension, not a Homebrew formula.
+  if gh extension list 2>/dev/null | grep -q "dlvhdr/gh-dash"; then
+    success "gh-dash already installed"
+  elif gh extension install dlvhdr/gh-dash; then
+    success "gh-dash installed"
+  else
+    warn "gh-dash install failed — run 'gh auth login', then 'gh extension install dlvhdr/gh-dash'"
+  fi
 }
 
 # ─── Phase 5: Language toolchains ──────────────────────────────────
@@ -451,6 +480,8 @@ phase_5_languages() {
   # Standalone Python CLIs (installed as isolated uv tools)
   # claude-code-transcripts — render Claude sessions to HTML
   uv tool install claude-code-transcripts || failed+=("uv tool install claude-code-transcripts")
+  # modal — Modal cloud compute CLI
+  uv tool install modal || failed+=("uv tool install modal")
 
   if [ ${#failed[@]} -eq 0 ]; then
     success "Languages installed (mise tools from config.toml + latest Python via uv)"
@@ -484,6 +515,8 @@ phase_6_signin() {
   • Notion       → your account
   • Zed          → your account (for sync) if you want
   • Chrome       → your Google account for bookmark sync (or skip)
+  • Rex          → install Rex.app from Superlogical if not installed yet
+  • Antigravity  → install \`agy\` CLI and sign in
   • Conductor    → log in with your Claude account
   • cmux         → it'll use your existing Claude Code login
   • Codex        → run \`codex\` in a terminal and sign in with OpenAI
@@ -548,27 +581,23 @@ phase_9_ai_agents() {
     fi
   done
 
-  # Global Claude defaults — merge without clobbering anything Claude writes itself:
-  #  • cleanupPeriodDays  — transcript retention + stale subagent/background worktree
-  #                         sweep (NOT your named `--worktree` dirs).
+  # Global Claude defaults — fill in missing keys without clobbering values
+  # you or Claude already customized (`$d + .` lets existing keys win).
+  #  • cleanupPeriodDays      — transcript retention (365 days)
   #  • remoteControlAtStartup — turn on Remote Control for every interactive session
-  #                         (the /config "Enable Remote Control for all sessions" toggle),
-  #                         so you can drive any session from claude.ai or the mobile app.
-  #                         Requires a claude.ai (Pro/Max/Team/Enterprise) login; on
-  #                         Team/Enterprise an admin must also enable the org-wide toggle.
   mkdir -p ~/.claude
-  CLAUDE_DEFAULTS='{ "cleanupPeriodDays": 14, "remoteControlAtStartup": true }'
-  if [ -f ~/.claude/settings.json ]; then
+  CLAUDE_DEFAULTS='{ "cleanupPeriodDays": 365, "remoteControlAtStartup": true }'
+  if [ -f ~/.claude/settings.json ] && command -v jq &>/dev/null; then
     tmp="$(mktemp)"
-    jq --argjson d "$CLAUDE_DEFAULTS" '. + $d' ~/.claude/settings.json > "$tmp" && mv "$tmp" ~/.claude/settings.json
-  else
+    jq --argjson d "$CLAUDE_DEFAULTS" '$d + .' ~/.claude/settings.json > "$tmp" && mv "$tmp" ~/.claude/settings.json
+  elif [ ! -f ~/.claude/settings.json ]; then
     echo "$CLAUDE_DEFAULTS" > ~/.claude/settings.json
   fi
-  success "Claude defaults set (cleanupPeriodDays=14, remoteControlAtStartup=true)"
+  success "Claude defaults ensured (cleanupPeriodDays=365, remoteControlAtStartup=true)"
 
   # Transcript backup forever: install the script and schedule it daily. rsync
   # has no --delete, so transcripts Claude later prunes are kept in the archive.
-  cp "$(dirname "$0")/config/claude/backup-transcripts.sh" ~/.claude/backup-transcripts.sh
+  cp "$REPO_DIR/config/claude/backup-transcripts.sh" ~/.claude/backup-transcripts.sh
   chmod +x ~/.claude/backup-transcripts.sh
   mkdir -p ~/Library/LaunchAgents
   cat > ~/Library/LaunchAgents/com.claude.transcripts-backup.plist <<PLIST
@@ -591,8 +620,102 @@ PLIST
   launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/com.claude.transcripts-backup.plist || true
   success "Transcript backup scheduled daily -> ~/Documents/Claude-Transcripts"
 
-  pause "Run \`claude\` once to log in to Claude Code, then return here.
-(You can skip this and do it later inside cmux/Conductor.)"
+  if [ ! -f ~/.claude.json ]; then
+    pause "Run \`claude\` once to log in to Claude Code, then return here.
+(You can skip this and do it later inside Rex/cmux/Conductor.)"
+  fi
+}
+
+# ─── Phase 9.5: Rex terminal multiplexer + Antigravity auto-resume ─
+phase_9_5_rex() {
+  info "Phase 9.5: Rex terminal config & agent integrations"
+
+  local cfg="$REPO_DIR/config"
+  mkdir -p ~/.config/rex
+
+  # OSC 7577 resume reporter for Antigravity (`agy`) — always keep up to date.
+  cp "$cfg/rex/agy-resume.py" ~/.config/rex/agy-resume.py
+  chmod +x ~/.config/rex/agy-resume.py
+  success "installed ~/.config/rex/agy-resume.py"
+
+  # ~/.config/rex/init.lua — copy on fresh machine; on an existing Mac that
+  # already has Rex's default stub (or custom bindings) without the agy rule,
+  # append just the resume.trust.agy rule so existing bindings stay intact.
+  if [ ! -f ~/.config/rex/init.lua ]; then
+    cp "$cfg/rex/init.lua" ~/.config/rex/init.lua
+    success "installed ~/.config/rex/init.lua"
+  elif ! grep -q 'resume\.trust\.agy' ~/.config/rex/init.lua; then
+    {
+      echo ""
+      sed -n '/^rex\.set("resume\.trust\.agy"/,$p' "$cfg/rex/init.lua"
+    } >> ~/.config/rex/init.lua
+    success "appended resume.trust.agy rule to ~/.config/rex/init.lua"
+  else
+    success "~/.config/rex/init.lua already defines resume.trust.agy"
+  fi
+
+  # Register Antigravity `rex-resume` hook in ~/.gemini/config/hooks.json,
+  # preserving any other hooks (like rex-title) already configured there.
+  mkdir -p ~/.gemini/config
+  if command -v jq &>/dev/null; then
+    local hook_json
+    hook_json="$(cat "$cfg/gemini/rex-resume-hook.json")"
+    if [ -f ~/.gemini/config/hooks.json ]; then
+      local tmp
+      tmp="$(mktemp)"
+      jq --argjson h "$hook_json" '. + $h' ~/.gemini/config/hooks.json > "$tmp" \
+        && mv "$tmp" ~/.gemini/config/hooks.json
+    else
+      printf '%s\n' "$hook_json" > ~/.gemini/config/hooks.json
+    fi
+    success "registered rex-resume hook in ~/.gemini/config/hooks.json"
+  else
+    warn "jq not installed — merge $cfg/gemini/rex-resume-hook.json into ~/.gemini/config/hooks.json manually"
+  fi
+
+  # Apply Rex UI defaults only if not already customized on this Mac.
+  if ! defaults read com.superlogical.rex Workspace.darkThemeID &>/dev/null; then
+    defaults write com.superlogical.rex Workspace.appearance -string "system"
+    defaults write com.superlogical.rex Workspace.darkThemeID -string "static-noir"
+    defaults write com.superlogical.rex Workspace.lightThemeID -string "merino-light"
+    defaults write com.superlogical.rex Workspace.interfaceStyle -string "useTheme"
+    defaults write com.superlogical.rex Workspace.activityGrouping -string "priority"
+    defaults write com.superlogical.rex Workspace.inactivePaneFadeMode -string "both"
+    success "applied default Rex UI preferences (static-noir / merino-light)"
+  fi
+
+  # Find the rex CLI (either on PATH or bundled inside Rex.app).
+  local rex_bin=""
+  if command -v rex &>/dev/null; then
+    rex_bin="$(command -v rex)"
+  elif [ -x "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex" ]; then
+    rex_bin="/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+  fi
+
+  if [ -n "$rex_bin" ]; then
+    if "$rex_bin" terminfo setup; then
+      success "Rex terminfo (xterm-rex) + SSH guard configured"
+    else
+      warn "rex terminfo setup failed — run it manually later"
+    fi
+
+    if "$rex_bin" skill setup; then
+      success "Rex agent skill & hooks configured"
+    else
+      warn "rex skill setup failed — run it manually later"
+    fi
+
+    if "$rex_bin" config check >/dev/null; then
+      success "Rex init.lua validated"
+      "$rex_bin" config reload >/dev/null 2>&1 || true
+    else
+      warn "rex config check reported errors — run '$rex_bin config check' to inspect"
+    fi
+  else
+    warn "Rex.app not found in /Applications (not in Homebrew Cask yet)."
+    warn "Install Rex.app from Superlogical, then re-run ./adapt-this-mac.sh"
+    warn "(or run: rex terminfo setup && rex skill setup && rex config reload)."
+  fi
 }
 
 # ─── Main ──────────────────────────────────────────────────────────
@@ -612,6 +735,7 @@ main() {
   phase_7_macos_defaults
   phase_8_permissions
   phase_9_ai_agents
+  phase_9_5_rex
 
   echo ""
   success "All phases complete."
@@ -620,7 +744,7 @@ main() {
   echo "  1. Restart your terminal so the new shell config takes effect"
   echo "  2. Run ./verify.sh to confirm everything is installed"
   echo "  3. Clone your dotfiles repo when you have one"
-  echo "  4. Configure Zed and Ghostty/cmux to your preferences"
+  echo "  4. Configure Zed and Rex/Ghostty to your preferences"
 }
 
 # Only auto-run when executed directly — not when sourced (e.g. by adapt-this-mac.sh,

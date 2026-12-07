@@ -57,6 +57,14 @@ defaults write com.apple.Safari IncludeDevelopMenu -bool true
 defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true
 defaults write com.apple.Safari ShowFullURLInSmartSearchField -bool true
 
+# ─── Rex ───────────────────────────────────────────────────────────
+defaults write com.superlogical.rex Workspace.appearance -string "system"
+defaults write com.superlogical.rex Workspace.darkThemeID -string "static-noir"
+defaults write com.superlogical.rex Workspace.lightThemeID -string "merino-light"
+defaults write com.superlogical.rex Workspace.interfaceStyle -string "useTheme"
+defaults write com.superlogical.rex Workspace.activityGrouping -string "priority"
+defaults write com.superlogical.rex Workspace.inactivePaneFadeMode -string "both"
+
 # ─── Misc ──────────────────────────────────────────────────────────
 defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false  # Save to disk, not iCloud, by default
 defaults write com.apple.LaunchServices LSQuarantine -bool false             # Disable "are you sure you want to open" dialog

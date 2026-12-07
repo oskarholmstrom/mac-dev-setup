@@ -7,6 +7,7 @@ fzf	Fuzzy-find any list (Ctrl-R history, Ctrl-T files)	git switch $(git branch |
 fzf-tab	Fuzzy, previewable TAB completion (zsh plugin)	cd <TAB>   /   git switch <TAB>
 jq	Query and transform JSON	jq '.items[].name' data.json
 yq	Query and transform YAML/JSON	yq '.services | keys' compose.yml
+jless	Browse large JSON with folding and search	jless response.json
 delta	Syntax-highlighted git diffs (auto via pager)	git diff
 zoxide	Smarter cd that learns your dirs	z myproject
 lazygit	Terminal UI for git (stage, commit, rebase)	lazygit
@@ -17,6 +18,7 @@ direnv	Auto-load per-directory env vars	echo 'export PORT=3000' > .envrc; direnv
 mise	Manage language/tool versions	mise use node@lts
 uv	Fast Python package + venv manager	uv venv; uv pip install torch
 gh	GitHub from the terminal (PRs, issues)	gh pr create
+gh-dash	Dashboard of your PRs, review requests and CI	gh dash
 git-lfs	Version large binary files	git lfs track "*.safetensors"
 shellcheck	Lint shell scripts for bugs	shellcheck setup.sh
 shfmt	Format shell scripts	shfmt -w setup.sh
@@ -27,18 +29,23 @@ op	1Password CLI (read secrets, SSH)	op read "op://Private/GitHub/token"
 aws	AWS CLI	aws s3 ls
 terraform	Provision infrastructure declaratively	terraform plan
 psql	Postgres client (from keg-only libpq)	psql "$DATABASE_URL"
+pgcli	psql with autocomplete and syntax highlighting	pgcli "$DATABASE_URL"
 pdftotext	Extract text from a PDF (poppler)	pdftotext report.pdf -
 dot	Render graphs from .dot files (graphviz)	dot -Tpng g.dot -o g.png
 create-dmg	Build a .dmg installer from an .app	create-dmg Out.dmg MyApp.app
 pnpm	Fast npm-compatible package manager	pnpm install
 golangci-lint	Run all the Go linters at once	golangci-lint run
 claude	Claude Code agent in your terminal	claude
+agy	Antigravity CLI coding agent	agy
 pi	Pi coding agent (npm global under mise's node)	pi
 codex	OpenAI Codex CLI (ships with the Codex app)	codex
+rex	Rex terminal multiplexer CLI (bundled in Rex.app)	rex ls   /   rex config reload
+modal	Modal cloud compute CLI (uv tool)	modal run app.py
 claude-backup	Archive your Claude chat transcripts now (also runs daily)	claude-backup
 claude-code-transcripts	Render Claude Code sessions to browsable HTML	claude-code-transcripts all
 wt-local	New git worktree from your LOCAL HEAD, then open it	wt-local feat-x
 wt-prune	Remove git worktrees whose branch is already merged	wt-prune
+copy-migrations	Copy migrations the dev DB has but this worktree lacks	copy-migrations   /   copy-migrations --clean
 node	JavaScript runtime (managed by mise)	node script.js
 go	Go toolchain (managed by mise)	go run .
 python3	Python — prefer uv-managed venvs	uv run python script.py
